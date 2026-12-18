@@ -1,0 +1,46 @@
+{
+  "$comment": "capture.mjs の設定の雛形。base と head は url（起動済みのサーバー）か dir（静的ファイルのディレクトリ）のどちらかを書く。コマンドの --base-url / --head-url / --base-dir / --head-dir で上書きできる。",
+  "base": { "url": "http://localhost:3001" },
+  "head": { "url": "http://localhost:3000" },
+  "viewports": {
+    "desktop": { "width": 1280, "height": 800 },
+    "mobile": { "width": 390, "height": 844 }
+  },
+  "colorScheme": "light",
+  "locale": "ja-JP",
+  "timezoneId": "Asia/Tokyo",
+  "fullPage": false,
+  "maxHeight": 2400,
+  "quality": 75,
+  "pages": [
+    {
+      "name": "top",
+      "title": "トップページ",
+      "path": "/",
+      "waitFor": "main",
+      "hide": ["[data-testid=current-time]"],
+      "mask": [".user-avatar"],
+      "callouts": [
+        {
+          "id": "search",
+          "selector": "#search",
+          "title": "検索ボックス",
+          "description": "ヘッダーに検索ボックスを追加",
+          "severity": "added",
+          "file": "src/components/Header.tsx"
+        }
+      ]
+    },
+    {
+      "name": "filtered",
+      "title": "絞り込んだ一覧",
+      "path": "/items",
+      "actions": [
+        { "fill": ["#search", "release"] },
+        { "select": ["#priority", "High"] },
+        { "waitFor": ".item" }
+      ],
+      "fullPage": true
+    }
+  ]
+}

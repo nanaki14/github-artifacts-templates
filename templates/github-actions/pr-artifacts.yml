@@ -1,0 +1,112 @@
+# PR artifacts を GitHub Actions で作って公開するワークフローの雛形。
+# 使うプロジェクトの .github/workflows/ にコピーし、「★」の箇所をプロジェクトに合わせて書き換える。
+#
+# - pr-artifacts ラベルが付いた PR か、手動実行のときだけ動く（毎回の push で動かさない）
+# - フォークからの PR では動かさない（トークンに書き込み権限がなく、他人のコードに権限を渡さないため）
+# - Assessment の「何が変わったか」は PR の本文を使う
+name: PR artifacts
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: PR 番号
+        required: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: pr-artifacts-${{ github.event.pull_request.number || inputs.pr }}
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       contains(github.event.pull_request.labels.*.name, 'pr-artifacts'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PR: ${{ github.event.pull_request.number || inputs.pr }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || format('refs/pull/{0}/head', inputs.pr) }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # ★ このテンプレートのリポジトリ。フォークやコピーを使うなら書き換え、ref は SHA で固定する
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: OWNER/github-artifacts-templates
+          ref: main
+          path: .pr-artifacts-kit
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+
+      - name: 出力先を決める
+        run: |
+          echo "KIT=$GITHUB_WORKSPACE/.pr-artifacts-kit/skills/pr-artifacts" >> "$GITHUB_ENV"
+          echo "OUT=$RUNNER_TEMP/pr-artifacts" >> "$GITHUB_ENV"
+          echo "BASE_DIR=$RUNNER_TEMP/base" >> "$GITHUB_ENV"
+
+      - name: Assessment を公開する
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$OUT"
+          gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json body --jq .body > "$OUT/notes.md"
+          if [ ! -s "$OUT/notes.md" ]; then
+            echo "PR の本文が空なので Assessment は作りません。"
+            exit 0
+          fi
+          node "$KIT/recipes/assessment.mjs" --repo "$GITHUB_REPOSITORY" --pr "$PR" \
+            --notes "$OUT/notes.md" --out "$OUT" --publish
+
+      - name: Playwright を用意する
+        run: |
+          npm install --prefix "$KIT/.runtime" --no-save --package-lock=false playwright@1.66.0
+          (cd "$KIT/.runtime" && npx playwright install --with-deps chromium --only-shell)
+
+      - name: base を取り出す
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base_sha=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .base.sha)
+          git worktree add --detach "$BASE_DIR" "$base_sha"
+
+      # ★ プロジェクトに合わせて書き換える。下は「ビルドすると dist/ に静的ファイルができる」場合の例。
+      #   開発サーバーで撮るなら、base と head を別ポートでバックグラウンド起動し、
+      #   次のステップで --base-url / --head-url を使う。
+      #   このステップでは GH_TOKEN を渡さない（PR のコードが動くため）。
+      - name: base と head をビルドする
+        run: |
+          (cd "$BASE_DIR" && npm ci && npm run build)
+          npm ci && npm run build
+
+      # ★ 撮影の設定はプロジェクトの .github/pr-artifacts/capture.json に置く
+      - name: Visual Diff を公開する
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node "$KIT/recipes/capture.mjs" --config .github/pr-artifacts/capture.json --out "$OUT/shots" \
+            --base-dir "$BASE_DIR/dist" --head-dir dist
+          node "$KIT/recipes/visual-diff.mjs" --manifest "$OUT/shots/manifest.json" \
+            --repo "$GITHUB_REPOSITORY" --pr "$PR" --out "$OUT" --publish
+
+      - name: 生成したファイルを残す
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pr-artifacts-${{ env.PR }}
+          path: ${{ runner.temp }}/pr-artifacts
+          if-no-files-found: ignore
+          retention-days: 7
