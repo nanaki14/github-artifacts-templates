@@ -197,11 +197,6 @@ npm test
 
 Playwright が見つかれば、静的ページを実際に撮るテストも動きます。
 
-## 確かめたこと・まだ確かめていないこと
-
-- 確かめたこと: [#2](../../pull/2) に5種類の artifact を実際に公開した（REST の PUT による Markdown と HTML の公開、`gh pr-artifact` の `--attach` による画像の添付）。Claude Code と Codex にスキルを入れて使えることも確かめた。テストはすべて通る。
-- まだ確かめていないこと: GitHub Actions のワークフローの実行（YAML の構文だけ確かめた）。
-
 ## 出典とライセンス
 
 MIT License です。`skills/pr-artifacts/recipes/visual-diff-report/` は GitHub のサンプルのコード（MIT, Copyright GitHub, Inc.）をそのまま含み、ほかにもサンプルをもとにしたコードがあります。詳しくは [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) を見てください。
