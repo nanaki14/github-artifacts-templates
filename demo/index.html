@@ -40,6 +40,7 @@
       }
       th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--line); font-size: 14px; }
       th { background: #efede6; font-weight: 600; color: var(--muted); font-size: 12px; letter-spacing: 0.05em; }
+      .sort { display: inline-flex; gap: 8px; align-items: center; margin-bottom: 12px; font-size: 13px; color: var(--muted); }
       .status { font-weight: 600; }
       .status.free { color: var(--free); }
       .status.busy { color: var(--busy); }
@@ -52,6 +53,12 @@
     </header>
     <main>
       <p class="summary" id="summary"></p>
+      <label class="sort">並び順
+        <select id="sort">
+          <option value="floor">階の低い順</option>
+          <option value="capacity">定員の多い順</option>
+        </select>
+      </label>
       <table>
         <thead>
           <tr><th>部屋</th><th>階</th><th>定員</th><th>設備</th><th>状況</th></tr>
@@ -69,11 +76,14 @@
         {id: 'R403', name: 'ときわ', floor: 4, capacity: 10, equipment: ['ビデオ会議', 'ホワイトボード'], free: true},
         {id: 'R501', name: 'しののめ', floor: 5, capacity: 20, equipment: ['プロジェクター', 'マイク', 'ビデオ会議'], free: false},
         {id: 'R502', name: 'やまぶき', floor: 5, capacity: 6, equipment: ['ホワイトボード'], free: true},
+        {id: 'R304', name: 'ひわ', floor: 3, capacity: 3, equipment: ['モニター'], free: true},
       ];
 
       function render() {
         const body = document.getElementById('rooms');
-        body.innerHTML = rooms.map(room => `
+        const key = document.getElementById('sort').value;
+        const sorted = [...rooms].sort((a, b) => key === 'capacity' ? b.capacity - a.capacity : a.floor - b.floor || a.id.localeCompare(b.id));
+        body.innerHTML = sorted.map(room => `
           <tr>
             <td>${room.name}<br><small>${room.id}</small></td>
             <td>${room.floor}階</td>
@@ -85,6 +95,7 @@
         document.getElementById('summary').textContent = `${rooms.length} 部屋のうち ${free} 部屋が空いています`;
       }
 
+      document.getElementById('sort').addEventListener('change', render);
       render();
     </script>
   </body>
