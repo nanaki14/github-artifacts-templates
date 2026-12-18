@@ -147,14 +147,13 @@
       const search = document.getElementById('search');
       const capacity = document.getElementById('capacity');
       const freeOnly = document.getElementById('free-only');
-      let showFreeOnly = false;
 
       function matches(room) {
         const query = search.value.trim().toLowerCase();
         const text = `${room.name} ${room.id}`.toLowerCase();
         return (!query || text.includes(query))
           && room.capacity >= Number(capacity.value)
-          && (!showFreeOnly || room.free);
+          && (!freeOnly.checked || room.free);
       }
 
       function render() {
@@ -174,10 +173,7 @@
 
       search.addEventListener('input', render);
       capacity.addEventListener('change', render);
-      freeOnly.addEventListener('change', () => {
-        showFreeOnly = freeOnly.checked;
-        render();
-      });
+      freeOnly.addEventListener('change', render);
       document.getElementById('reset').addEventListener('click', () => {
         search.value = '';
         capacity.value = '0';
