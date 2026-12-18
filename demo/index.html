@@ -12,6 +12,7 @@
         --muted: #6a6f78;
         --line: #dedbd2;
         --accent: #2f6f5e;
+        --accent-soft: #e3efe9;
         --free: #2f7d4f;
         --busy: #a3452f;
       }
@@ -30,19 +31,80 @@
       header h1 { margin: 0; font-size: 20px; letter-spacing: 0.04em; }
       header p { margin: 4px 0 0; font-size: 13px; opacity: 0.85; }
       main { padding: 24px 32px; }
-      .summary { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
-      table {
-        width: 100%;
-        min-width: 720px;
-        border-collapse: collapse;
+      .filters {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: end;
+        gap: 12px 20px;
+        padding: 16px;
+        margin-bottom: 16px;
         background: var(--surface);
         border: 1px solid var(--line);
+        border-radius: 10px;
       }
-      th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--line); font-size: 14px; }
-      th { background: #efede6; font-weight: 600; color: var(--muted); font-size: 12px; letter-spacing: 0.05em; }
-      .status { font-weight: 600; }
-      .status.free { color: var(--free); }
-      .status.busy { color: var(--busy); }
+      .filters label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+      .filters input[type="search"], .filters select {
+        min-width: 180px;
+        padding: 8px 10px;
+        font: inherit;
+        font-size: 14px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: #fff;
+      }
+      .filters .check { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--ink); }
+      .filters button {
+        padding: 8px 14px;
+        font: inherit;
+        font-size: 13px;
+        color: var(--accent);
+        background: var(--accent-soft);
+        border: 0;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      .summary { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+        gap: 12px;
+        padding: 0;
+        margin: 0;
+        list-style: none;
+      }
+      .room {
+        padding: 14px 16px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+      }
+      .room h2 { display: flex; justify-content: space-between; margin: 0 0 6px; font-size: 16px; }
+      .room h2 small { color: var(--muted); font-weight: 400; font-size: 12px; }
+      .room p { margin: 2px 0; font-size: 13px; color: var(--muted); }
+      .status {
+        display: inline-block;
+        margin-top: 8px;
+        padding: 2px 8px;
+        font-size: 12px;
+        font-weight: 600;
+        border-radius: 999px;
+      }
+      .status.free { color: var(--free); background: #e4f2e9; }
+      .status.busy { color: var(--busy); background: #f6e5e0; }
+      .empty {
+        padding: 32px;
+        text-align: center;
+        color: var(--muted);
+        background: var(--surface);
+        border: 1px dashed var(--line);
+        border-radius: 10px;
+      }
+      @media (max-width: 600px) {
+        header, main { padding-left: 16px; padding-right: 16px; }
+        .filters input[type="search"], .filters select { min-width: 0; width: 100%; }
+        .filters label { flex: 1 1 100%; }
+        .grid { grid-template-columns: 1fr; }
+      }
     </style>
   </head>
   <body>
@@ -51,13 +113,24 @@
       <p>本社ビル 3〜5階・今日 14:00 時点（サンプルのデータです）</p>
     </header>
     <main>
-      <p class="summary" id="summary"></p>
-      <table>
-        <thead>
-          <tr><th>部屋</th><th>階</th><th>定員</th><th>設備</th><th>状況</th></tr>
-        </thead>
-        <tbody id="rooms"></tbody>
-      </table>
+      <form class="filters" id="filters" role="search">
+        <label>部屋名・ID
+          <input type="search" id="search" placeholder="例: るり、R402">
+        </label>
+        <label>定員
+          <select id="capacity">
+            <option value="0">指定なし</option>
+            <option value="4">4人以上</option>
+            <option value="8">8人以上</option>
+            <option value="12">12人以上</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="free-only"> 空いている部屋だけ</label>
+        <button type="button" id="reset">条件をリセット</button>
+      </form>
+      <p class="summary" id="summary" aria-live="polite"></p>
+      <ul class="grid" id="rooms"></ul>
+      <p class="empty" id="empty" hidden>条件に合う部屋がありません。条件を変えてください。</p>
     </main>
     <script>
       const rooms = [
@@ -71,19 +144,43 @@
         {id: 'R502', name: 'やまぶき', floor: 5, capacity: 6, equipment: ['ホワイトボード'], free: true},
       ];
 
-      function render() {
-        const body = document.getElementById('rooms');
-        body.innerHTML = rooms.map(room => `
-          <tr>
-            <td>${room.name}<br><small>${room.id}</small></td>
-            <td>${room.floor}階</td>
-            <td>${room.capacity}人</td>
-            <td>${room.equipment.join('・') || 'なし'}</td>
-            <td class="status ${room.free ? 'free' : 'busy'}">${room.free ? '空き' : '使用中'}</td>
-          </tr>`).join('');
-        const free = rooms.filter(room => room.free).length;
-        document.getElementById('summary').textContent = `${rooms.length} 部屋のうち ${free} 部屋が空いています`;
+      const search = document.getElementById('search');
+      const capacity = document.getElementById('capacity');
+      const freeOnly = document.getElementById('free-only');
+
+      function matches(room) {
+        const query = search.value.trim().toLowerCase();
+        const text = `${room.name} ${room.id}`.toLowerCase();
+        return (!query || text.includes(query))
+          && room.capacity >= Number(capacity.value)
+          && (!freeOnly.checked || room.free);
       }
+
+      function render() {
+        const visible = rooms.filter(matches);
+        document.getElementById('rooms').innerHTML = visible.map(room => `
+          <li class="room" data-room-id="${room.id}">
+            <h2>${room.name}<small>${room.id}・${room.floor}階</small></h2>
+            <p>定員 ${room.capacity}人</p>
+            <p>${room.equipment.join('・') || '設備なし'}</p>
+            <span class="status ${room.free ? 'free' : 'busy'}">${room.free ? '空き' : '使用中'}</span>
+          </li>`).join('');
+        document.getElementById('empty').hidden = visible.length > 0;
+        const free = visible.filter(room => room.free).length;
+        document.getElementById('summary').textContent =
+          `${rooms.length} 部屋中 ${visible.length} 部屋を表示（うち空き ${free} 部屋）`;
+      }
+
+      search.addEventListener('input', render);
+      capacity.addEventListener('change', render);
+      freeOnly.addEventListener('change', render);
+      document.getElementById('reset').addEventListener('click', () => {
+        search.value = '';
+        capacity.value = '0';
+        freeOnly.checked = false;
+        render();
+        search.focus();
+      });
 
       render();
     </script>
