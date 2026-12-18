@@ -26,7 +26,7 @@ skills/pr-artifacts/            エージェント向けのスキル（この中
     visual-diff.mjs             Visual Diff（HTML）を作る
     publish.mjs                 任意の Markdown / HTML を公開する
     lib/github.mjs              PR の判定と公開の共通処理
-    visual-diff-report/         Visual Diff の描画（GitHub のサンプルのまま）
+    visual-diff-report/         Visual Diff の描画（GitHub のサンプルに、ハンドルのドラッグを足したもの）
 templates/github-actions/       GitHub Actions で公開するワークフローの雛形
 scripts/install-skill.sh        スキルを入れるスクリプト
 test/                           テスト
