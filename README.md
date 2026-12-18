@@ -168,6 +168,19 @@ npm install --prefix skills/pr-artifacts/.runtime --no-save --package-lock=false
 
 ほかに、依存の変更、DB マイグレーションの確認、API の互換性、パフォーマンスの比較、アクセシビリティの確認、テストとカバレッジ、手動の確認リスト、文言の変更、権限とセキュリティ、設計図を案として挙げています。中身は [artifact のカタログ](skills/pr-artifacts/references/artifact-catalog.md) を見てください。
 
+### Visual Diff の見方
+
+| 操作 | できること |
+| --- | --- |
+| **Curtain** / **Split** / **Onion-skin** | 比べ方を切り替える。Curtain は左右に重ねて境目を動かす、Split は並べる、Onion-skin は半透明で重ねる |
+| **Desktop** / **Mobile** | 画面の幅を切り替える |
+| 区切り線の **‹›** をドラッグ | Curtain の境目を左右に動かす。区切り線そのもの（左右 12px の範囲）もつかめ、タッチ操作でも動く |
+| 下のスライダー | 境目を動かす。キーボードの矢印キーでも動く |
+| **Base** / **50/50** / **Head** | 変更前だけ・半分ずつ・変更後だけを表示する |
+| **Pins** と番号のピン | **Pins** で変わった箇所の印を出す・消す。番号のピンを押すと、その箇所が強調され、下の一覧の説明までスクロールする |
+
+ハンドルのドラッグは GitHub のサンプルにはなく、このリポジトリで足した機能です。ドラッグとスライダーとボタンは連動していて、どれで動かしても Base / Head の % が更新されます。
+
 ## GitHub Actions
 
 [templates/github-actions/pr-artifacts.yml](templates/github-actions/pr-artifacts.yml) を対象プロジェクトの `.github/workflows/` にコピーし、★の箇所を書き換えます。
@@ -186,8 +199,8 @@ Playwright が見つかれば、静的ページを実際に撮るテストも動
 
 ## 確かめたこと・まだ確かめていないこと
 
-- 確かめたこと: GitHub のサンプルの PR（github/pr-artifacts-getting-started#1）を対象に、Assessment と Visual Diff をローカルに生成し、HTML の表示を確かめた。テストはすべて通る。
-- まだ確かめていないこと: `--publish` による実際の公開、`--attach` による添付、GitHub Actions のワークフローの実行（YAML の構文だけ確かめた）。
+- 確かめたこと: [#2](../../pull/2) に5種類の artifact を実際に公開した（REST の PUT による Markdown と HTML の公開、`gh pr-artifact` の `--attach` による画像の添付）。Claude Code と Codex にスキルを入れて使えることも確かめた。テストはすべて通る。
+- まだ確かめていないこと: GitHub Actions のワークフローの実行（YAML の構文だけ確かめた）。
 
 ## 出典とライセンス
 
