@@ -7,13 +7,13 @@
 //   node visual-diff.mjs --manifest DIR/manifest.json [--repo OWNER/REPO] [--pr N] [--out DIR] [--publish]
 //   node visual-diff.mjs --from-dir DIR [...]
 //     DIR/<ページ名>/{base,head}-{desktop,mobile}.{png,jpg,jpeg} を読む
-//   その他: --summary TEXT  --steps STEPS.json  --name NAME
+//   その他: --summary TEXT  --steps STEPS.json  --name NAME  --expect-head SHA（撮影した head の SHA）
 import {existsSync, readdirSync, readFileSync, statSync} from 'node:fs';
 import {readFile} from 'node:fs/promises';
 import {join, resolve} from 'node:path';
-import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
 import {ghJson, loadPull, resolveTarget, saveArtifact} from './lib/github.mjs';
+import {isMain} from './lib/main.mjs';
 import {renderHtml} from './visual-diff-report/render-html.mjs';
 
 const IMAGE_EXTS = ['.png', '.jpg', '.jpeg'];
@@ -176,6 +176,7 @@ async function main() {
       name: {type: 'string', default: 'Visual Diff'},
       summary: {type: 'string'},
       steps: {type: 'string'},
+      'expect-head': {type: 'string'},
       publish: {type: 'boolean', default: false},
     },
   });
@@ -189,6 +190,10 @@ async function main() {
 
   const target = resolveTarget({repo: values.repo, pr: values.pr});
   const {pull, outDir} = loadPull(target, {out: values.out});
+  // 撮影した時点の head と、いまの PR の head が違えば、古い画面を新しいコミットに付けてしまう
+  if (values['expect-head'] && values['expect-head'] !== pull.head.sha) {
+    throw new Error(`撮影した head (${values['expect-head'].slice(0, 7)}) と PR の head (${pull.head.sha.slice(0, 7)}) が違います。撮り直してください。`);
+  }
   const files = ghJson(['api', '--paginate', '--slurp', `${target.endpoint}/files`]).flat();
   const touchedFiles = files.map(file => ({
     path: file.filename, surface: surfaceOf(file.filename), additions: file.additions, deletions: file.deletions,
@@ -211,6 +216,6 @@ async function main() {
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   await main();
 }

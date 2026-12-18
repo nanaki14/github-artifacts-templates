@@ -7,13 +7,14 @@
 //     [--base-url URL | --base-dir DIR] [--head-url URL | --head-dir DIR]
 //
 // 設定ファイルの書き方は templates/capture.config.example.json を参照。
-import {createReadStream, existsSync, statSync} from 'node:fs';
+import {createReadStream, existsSync, realpathSync, statSync} from 'node:fs';
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {extname, join, normalize, resolve, sep} from 'node:path';
-import {fileURLToPath, pathToFileURL} from 'node:url';
+import {pathToFileURL} from 'node:url';
 import {parseArgs} from 'node:util';
 import {locatePlaywright} from './detect-env.mjs';
+import {isMain} from './lib/main.mjs';
 
 const DEFAULT_VIEWPORTS = {
   desktop: {width: 1280, height: 800},
@@ -58,6 +59,10 @@ export function normalizeConfig(raw, overrides = {}) {
     if (seen.has(page.slug)) throw new Error(`ページ名が重複しています: ${page.name}`);
     seen.add(page.slug);
     page.path ??= '/';
+    // 設定に書けるのは base / head のサーバーの中のパスだけ（ほかのサイトや file: を開かせない）
+    if (typeof page.path !== 'string' || !/^\/(?![\/\\])/.test(page.path) || page.path.includes('\\')) {
+      throw new Error(`pages[].path は / で始まるパスにしてください: ${page.path}`);
+    }
   }
   config.fullPage ??= false;
   config.maxHeight = Math.min(config.maxHeight ?? 2400, 4096);
@@ -67,11 +72,18 @@ export function normalizeConfig(raw, overrides = {}) {
 
 /** dir 指定のときに使う、依存なしの小さな静的サーバー */
 export function serveStatic(root) {
-  root = resolve(root);
+  root = realpathSync(resolve(root));
+  const inside = file => file === root || file.startsWith(root + sep);
   const server = createServer((request, response) => {
-    let path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+    let path;
+    try {
+      path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+    } catch {
+      response.writeHead(400).end();
+      return;
+    }
     let file = normalize(join(root, path));
-    if (file !== root && !file.startsWith(root + sep)) {
+    if (!inside(file)) {
       response.writeHead(403).end();
       return;
     }
@@ -79,6 +91,11 @@ export function serveStatic(root) {
     if (!existsSync(file) && existsSync(`${file}.html`)) file = `${file}.html`;
     if (!existsSync(file)) {
       response.writeHead(404).end('Not found');
+      return;
+    }
+    // シンボリックリンクでディレクトリの外を指しているものは返さない
+    if (!inside(realpathSync(file))) {
+      response.writeHead(403).end();
       return;
     }
     response.writeHead(200, {'content-type': MIME[extname(file).toLowerCase()] ?? 'application/octet-stream'});
@@ -95,7 +112,8 @@ async function loadPlaywright() {
     throw new Error([
       'Playwright が見つかりません。次のどちらかで用意してください。',
       '- プロジェクトの依存に入れる: npm i -D playwright && npx playwright install chromium',
-      '- このスキルの .runtime に入れる（プロジェクトを汚さない）: スキルの README「Playwright の用意」を参照',
+      '- このスキルの .runtime に入れる（プロジェクトを汚さない）: references/screenshot-strategies.md の「Playwright の用意」を参照',
+      `（探した場所: ${process.env.PR_ARTIFACTS_PLAYWRIGHT === 'runtime' ? 'スキルの .runtime だけ' : 'プロジェクトとスキルの .runtime'}）`,
     ].join('\n'));
   }
   const module = await import(pathToFileURL(found.path).href);
@@ -117,7 +135,8 @@ async function runActions(page, actions = []) {
   }
 }
 
-async function capturePage({browser, config, env, origin, page: spec, viewportId, viewport, checks}) {
+async function capturePage({browser, config, env, origin, page: spec, viewportId, viewport, minHeight = 0}) {
+  const checks = {console: [], requests: []};
   const context = await browser.newContext({
     viewport: {width: viewport.width, height: viewport.height},
     deviceScaleFactor: 1,
@@ -143,7 +162,9 @@ async function capturePage({browser, config, env, origin, page: spec, viewportId
     checks.requests.push({env, page: spec.slug, method: request.method(), path: new URL(request.url()).pathname, status: 0, ok: false, note: request.failure()?.errorText});
   });
 
-  await page.goto(new URL(spec.path, origin).href, {waitUntil: 'networkidle'});
+  const url = new URL(spec.path, origin);
+  if (url.origin !== new URL(origin).origin) throw new Error(`${spec.path} は ${origin} の外を指しています。`);
+  await page.goto(url.href, {waitUntil: 'networkidle'});
   if (spec.waitFor) await page.locator(spec.waitFor).first().waitFor();
   await runActions(page, spec.actions);
   if (spec.hide?.length) {
@@ -151,7 +172,12 @@ async function capturePage({browser, config, env, origin, page: spec, viewportId
   }
 
   const fullPage = spec.fullPage ?? config.fullPage;
-  const docHeight = fullPage ? await page.evaluate(() => document.documentElement.scrollHeight) : viewport.height;
+  let docHeight = fullPage ? await page.evaluate(() => document.documentElement.scrollHeight) : viewport.height;
+  if (fullPage && minHeight > docHeight) {
+    // base と head で高さをそろえるため、短いほうのページを下に伸ばす
+    await page.addStyleTag({content: `html { min-height: ${minHeight}px !important; }`});
+    docHeight = minHeight;
+  }
   const height = Math.max(160, Math.min(docHeight, config.maxHeight));
   const clip = {x: 0, y: 0, width: viewport.width, height};
   const shoot = quality => page.screenshot({type: 'jpeg', quality, animations: 'disabled', fullPage, clip, mask: (spec.mask ?? []).map(s => page.locator(s))});
@@ -186,7 +212,7 @@ async function capturePage({browser, config, env, origin, page: spec, viewportId
   }
 
   await context.close();
-  return {image, height, quality, callouts};
+  return {image, height, quality, callouts, checks};
 }
 
 export async function capture(config, outDir) {
@@ -210,14 +236,23 @@ export async function capture(config, outDir) {
     for (const spec of config.pages) {
       const entry = {name: spec.name, slug: spec.slug, title: spec.title ?? spec.name, path: spec.path, viewports: {}, callouts: []};
       for (const [viewportId, viewport] of Object.entries(config.viewports)) {
+        const shoot = (env, minHeight) => capturePage({browser, config, env, origin: origins[env], page: spec, viewportId, viewport, minHeight});
+        const results = {base: await shoot('base'), head: await shoot('head')};
+        // ページ全体を撮ったときは高さが違うことがある。短いほうを撮り直して重ね合わせをずらさない
+        const tallest = Math.max(results.base.height, results.head.height);
+        for (const env of ['base', 'head']) {
+          if (results[env].height < tallest) results[env] = await shoot(env, tallest);
+        }
         const shots = {};
         for (const env of ['base', 'head']) {
-          const result = await capturePage({browser, config, env, origin: origins[env], page: spec, viewportId, viewport, checks});
+          const result = results[env];
           const file = join(spec.slug, `${env}-${viewportId}.jpg`);
           await mkdir(join(outDir, spec.slug), {recursive: true});
           await writeFile(join(outDir, file), result.image);
           shots[env] = {file, height: result.height, bytes: result.image.length, quality: result.quality};
           entry.callouts.push(...result.callouts);
+          checks.console.push(...result.checks.console);
+          checks.requests.push(...result.checks.requests);
         }
         entry.viewports[viewportId] = {
           width: viewport.width,
@@ -243,7 +278,7 @@ function kib(bytes) {
   return `${Math.round(bytes / 1024)} KiB`;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   const {values} = parseArgs({
     options: {
       config: {type: 'string'},

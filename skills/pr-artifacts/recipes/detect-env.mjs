@@ -10,6 +10,7 @@ import {createRequire} from 'node:module';
 import {dirname, join, relative, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
+import {isMain} from './lib/main.mjs';
 
 export const SKILL_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const RUNTIME_DIR = join(SKILL_DIR, '.runtime');
@@ -81,9 +82,15 @@ export function packageManager(root) {
   return has(root, 'package.json') ? 'npm' : null;
 }
 
-/** Playwright をどこから読み込めるか。プロジェクト → スキルの .runtime の順に探す。 */
-export function locatePlaywright(root) {
-  for (const base of [root, RUNTIME_DIR]) {
+/**
+ * Playwright をどこから読み込めるか。既定ではプロジェクト → スキルの .runtime の順に探す。
+ * source に 'runtime' を渡すか、環境変数 PR_ARTIFACTS_PLAYWRIGHT=runtime を設定すると、
+ * スキルの .runtime だけを使う（CI などで PR のコードの node_modules を読み込まないため）。
+ */
+export function locatePlaywright(root, source = process.env.PR_ARTIFACTS_PLAYWRIGHT ?? 'auto') {
+  const bases = {auto: [root, RUNTIME_DIR], runtime: [RUNTIME_DIR], project: [root]}[source];
+  if (!bases) throw new Error(`PR_ARTIFACTS_PLAYWRIGHT は auto / runtime / project のどれかです: ${source}`);
+  for (const base of bases) {
     for (const name of ['playwright', '@playwright/test']) {
       try {
         const path = createRequire(join(base, 'package.json')).resolve(name);
@@ -301,7 +308,7 @@ function printHuman(result) {
   });
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   const {values, positionals} = parseArgs({allowPositionals: true, options: {json: {type: 'boolean', default: false}}});
   const result = detect(positionals[0] ?? process.cwd());
   if (values.json) console.log(JSON.stringify(result, null, 2));

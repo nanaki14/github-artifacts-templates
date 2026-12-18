@@ -43,7 +43,7 @@ v2.3.0 以降で、`--features=pull_request_artifacts`（または環境変数 `
 
 ### GitHub Actions
 
-`templates/github-actions/pr-artifacts.yml`（リポジトリのルート）を参照。`permissions` に `pull-requests: write` を付け、`GH_TOKEN: ${{ github.token }}` で公開する。
+`templates/github-actions/pr-artifacts.yml`（リポジトリのルート）を参照。PR を確かめるジョブ、PR のコードをビルドして撮るジョブ（読み取りの権限だけ）、PR のコードを取り出さずに公開するジョブ（`pull-requests: write`）の3つに分けている。公開のジョブでは `visual-diff.mjs --expect-head` で、撮影した head と公開する時点の head が同じかを確かめる。
 
 ## HTML の書き方
 

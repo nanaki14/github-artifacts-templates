@@ -108,7 +108,7 @@ node $KIT/recipes/publish.mjs verification.md --name "Verification" --attach sho
 
 ### Playwright の用意
 
-`capture.mjs` は、対象プロジェクトの依存 → スキルの `.runtime` の順に Playwright を探します。プロジェクトの依存を増やしたくなければ、スキルの側に入れます。
+`capture.mjs` は、対象プロジェクトの依存 → スキルの `.runtime` の順に Playwright を探します。環境変数 `PR_ARTIFACTS_PLAYWRIGHT=runtime` を設定すると、スキルの `.runtime` だけを使います。プロジェクトの依存を増やしたくなければ、スキルの側に入れます。
 
 ```sh
 scripts/install-skill.sh --with-playwright
@@ -131,7 +131,11 @@ npm install --prefix skills/pr-artifacts/.runtime --no-save --package-lock=false
 
 ## GitHub Actions
 
-[templates/github-actions/pr-artifacts.yml](templates/github-actions/pr-artifacts.yml) を対象プロジェクトの `.github/workflows/` にコピーし、★の箇所を書き換えます。`pr-artifacts` ラベルの付いた PR か手動実行のときだけ動き、フォークからの PR では動きません。
+[templates/github-actions/pr-artifacts.yml](templates/github-actions/pr-artifacts.yml) を対象プロジェクトの `.github/workflows/` にコピーし、★の箇所を書き換えます。
+
+- `pr-artifacts` ラベルの付いた PR か手動実行のときだけ動き、フォークからの PR では動きません。
+- PR のコードを動かすジョブ（ビルドと撮影）には読み取りの権限しか渡さず、公開は PR のコードを取り出さない別のジョブで行います。
+- 撮影のジョブでは `PR_ARTIFACTS_PLAYWRIGHT=runtime` を設定し、PR 側の `node_modules` にある Playwright を読み込まないようにしています。
 
 ## テスト
 
@@ -144,7 +148,7 @@ Playwright が見つかれば、静的ページを実際に撮るテストも動
 ## 確かめたこと・まだ確かめていないこと
 
 - 確かめたこと: GitHub のサンプルの PR（github/pr-artifacts-getting-started#1）を対象に、Assessment と Visual Diff をローカルに生成し、HTML の表示を確かめた。テストはすべて通る。
-- まだ確かめていないこと: `--publish` による実際の公開、`--attach` による添付、GitHub Actions のワークフロー。
+- まだ確かめていないこと: `--publish` による実際の公開、`--attach` による添付、GitHub Actions のワークフローの実行（YAML の構文だけ確かめた）。
 
 ## 出典とライセンス
 

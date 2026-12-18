@@ -110,6 +110,8 @@ capture.mjs は Playwright を次の順に探す。
 1. 対象プロジェクトの依存（`playwright` か `@playwright/test`）
 2. このスキルの `.runtime` ディレクトリ
 
+環境変数 `PR_ARTIFACTS_PLAYWRIGHT=runtime` を設定すると 2 だけ、`project` なら 1 だけを探す。信用できないコードを含むプロジェクト（CI でのフォークの PR など）では `runtime` にする。
+
 プロジェクトの依存を増やしたくないときは、スキルの `.runtime` に入れる。
 
 ```sh

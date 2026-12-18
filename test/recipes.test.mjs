@@ -1,9 +1,10 @@
 // ネットワークとブラウザーを使わずに確かめられる部分のテスト。
 // Playwright が入っていれば、静的ページを実際に撮るテストも動く。
 import assert from 'node:assert/strict';
-import {mkdirSync, mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {join, resolve} from 'node:path';
 import {test} from 'node:test';
 import {capture, normalizeConfig, pageSlug, serveStatic} from '../skills/pr-artifacts/recipes/capture.mjs';
 import {detect, locatePlaywright} from '../skills/pr-artifacts/recipes/detect-env.mjs';
@@ -61,6 +62,33 @@ test('normalizeConfig は既定値を埋め、引数で base と head を上書�
   assert.throws(() => normalizeConfig({base: {}, head: {url: 'x'}, pages: [{name: 'a'}]}), /base.url/);
   assert.throws(() => normalizeConfig({base: {url: 'x'}, head: {url: 'x'}, pages: [{name: 'a'}, {name: 'A'}]}), /重複/);
   assert.throws(() => normalizeConfig({base: {url: 'x'}, head: {url: 'x'}, pages: [{name: 'a'}], viewports: {tablet: {width: 1, height: 1}}}), /desktop か mobile/);
+});
+
+test('normalizeConfig は base / head の外を開くパスを弾く', () => {
+  for (const path of ['https://example.com/', '//example.com/', 'file:///etc/passwd', 'relative', '/\\\\evil']) {
+    assert.throws(() => normalizeConfig({base: {url: 'http://a'}, head: {url: 'http://b'}, pages: [{name: 'a', path}]}), /で始まるパス/, path);
+  }
+  assert.doesNotThrow(() => normalizeConfig({base: {url: 'http://a'}, head: {url: 'http://b'}, pages: [{name: 'a', path: '/iframe.html?id=x--y'}]}));
+});
+
+test('serveStatic はディレクトリの外を指すシンボリックリンクを返さない', async () => {
+  const outside = project({'secret.txt': 'secret'});
+  const dir = project({'index.html': 'ok'});
+  symlinkSync(join(outside, 'secret.txt'), join(dir, 'leak.txt'));
+  const server = await serveStatic(dir);
+  try {
+    assert.equal((await fetch(`${server.url}/leak.txt`)).status, 403);
+  } finally {
+    await server.close();
+  }
+});
+
+test('シンボリックリンク経由でもコマンドとして動く', () => {
+  const dir = tempDir();
+  symlinkSync(resolve('skills/pr-artifacts'), join(dir, 'pr-artifacts'));
+  const target = project({'index.html': '<html></html>'});
+  const output = execFileSync(process.execPath, [join(dir, 'pr-artifacts/recipes/detect-env.mjs'), target, '--json'], {encoding: 'utf8'});
+  assert.equal(JSON.parse(output).strategies[0].id, 'static-site');
 });
 
 test('serveStatic はディレクトリの外を返さない', async () => {
@@ -164,4 +192,22 @@ test('capture は静的ページを base と head で撮る（Playwright があ�
   const report = buildReport({pull: PULL, page, dir: out, checks: manifest.checks, touchedFiles: [], steps: [], limitations: []});
   assert.equal(report.status, 'passed');
   renderHtml(report);
+});
+
+test('capture はページ全体を撮るとき base と head の高さをそろえる（Playwright があるときだけ）', {skip: !locatePlaywright(process.cwd()) && 'Playwright がない'}, async () => {
+  const base = project({'index.html': '<body style="margin:0"><div style="height:500px">short</div></body>'});
+  const head = project({'index.html': '<body style="margin:0"><div style="height:900px">tall</div></body>'});
+  const out = tempDir();
+  const config = normalizeConfig({
+    base: {dir: base},
+    head: {dir: head},
+    viewports: {desktop: {width: 400, height: 300}},
+    fullPage: true,
+    pages: [{name: 'long'}],
+  });
+  const manifest = await capture(config, out);
+  const {desktop} = manifest.pages[0].viewports;
+  const sizes = [desktop.base, desktop.head].map(file => imageSize(readFileSync(join(out, file))).height);
+  assert.deepEqual(sizes, [900, 900]);
+  assert.equal(desktop.height, 900);
 });
