@@ -457,8 +457,23 @@
         margin-left: -1px;
         background: var(--accent-fg);
         box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.75);
-        pointer-events: none;
         z-index: 3;
+        cursor: ew-resize;
+        touch-action: none;
+      }
+
+      /* 線の左右 12px もつかめるようにする（線そのものは 2px） */
+      .vd-curtain-divider::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: -11px;
+        right: -11px;
+      }
+
+      .vd-curtain-divider[data-dragging="true"] .vd-curtain-knob {
+        box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-fg) 25%, transparent);
       }
 
       .vd-curtain-knob {

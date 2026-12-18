@@ -8,8 +8,8 @@ PR artifacts のサンプルを作るための、架空のデータを表示す�
 
 | PR | 内容 | 載せている artifact |
 | --- | --- | --- |
-| サンプル PR | 検索と絞り込みを足し、スマートフォンではカード表示にする | Assessment、Visual Diff、Code Tour、Verification、PR Collisions |
-| 衝突を見せるための PR（ドラフト） | 階で並べ替え、部屋を1つ足す | なし |
+| [#2](../../../pull/2) | 検索と絞り込みを足し、スマートフォンではカード表示にする | Assessment、Visual Diff、Code Tour、Verification、PR Collisions |
+| [#3](../../../pull/3)（ドラフト） | 階で並べ替え、部屋を1つ足す | なし |
 
 サンプル PR には、artifact が問題を見つける様子を見せるため、**わざと不具合を1つ入れています**（リセットしても「空いている部屋だけ」の選択が残る）。
 

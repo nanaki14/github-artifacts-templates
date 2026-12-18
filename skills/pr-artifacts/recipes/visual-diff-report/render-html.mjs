@@ -18,6 +18,24 @@ const CURTAIN_INPUT_HANDLER =
   "w.querySelector('.vd-split-base').textContent=v+'%';" +
   "w.querySelector('.vd-split-head').textContent=(100-v)+'%';";
 
+// 区切り線（‹› のハンドル）をドラッグしても動かせるようにする。
+// <script> を使わない書き方に合わせ、ポインターイベントのインライン属性で書く。
+const CURTAIN_DRAG_MOVE =
+  "var w=this.closest('.vd-curtain-wrap'),c=w.querySelector('.vd-canvas').getBoundingClientRect()," +
+  "v=Math.round(Math.max(0,Math.min(100,(event.clientX-c.left)/c.width*100)));" +
+  "w.style.setProperty('--split',v+'%');" +
+  "w.querySelector('.vd-range').value=String(v);" +
+  "w.querySelector('.vd-split-base').textContent=v+'%';" +
+  "w.querySelector('.vd-split-head').textContent=(100-v)+'%';";
+
+const CURTAIN_DRAG_START =
+  "event.preventDefault();this.setPointerCapture(event.pointerId);this.setAttribute('data-dragging','true');" +
+  CURTAIN_DRAG_MOVE;
+
+const CURTAIN_DRAG_CONTINUE = `if(this.getAttribute('data-dragging')==='true'){${CURTAIN_DRAG_MOVE}}`;
+
+const CURTAIN_DRAG_END = "this.removeAttribute('data-dragging');";
+
 function curtainPresetHandler(value) {
   return (
     `var w=this.closest('.vd-curtain-wrap');` +
@@ -142,7 +160,11 @@ function renderViewportStage(vpName, vp, report) {
           <div class="vd-curtain-base-clip">
             <img class="vd-img vd-img-base" src="${escapeHtml(baseSrc)}" alt="${escapeHtml(baseAlt)}">
           </div>
-          <div class="vd-curtain-divider" aria-hidden="true">
+          <div class="vd-curtain-divider" aria-hidden="true"
+            onpointerdown="${escapeHtml(CURTAIN_DRAG_START)}"
+            onpointermove="${escapeHtml(CURTAIN_DRAG_CONTINUE)}"
+            onpointerup="${escapeHtml(CURTAIN_DRAG_END)}"
+            onpointercancel="${escapeHtml(CURTAIN_DRAG_END)}">
             <div class="vd-curtain-knob">&lsaquo;&rsaquo;</div>
           </div>
           ${pins}

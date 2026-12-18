@@ -5,6 +5,7 @@ import {execFileSync} from 'node:child_process';
 import {mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {test} from 'node:test';
 import {capture, normalizeConfig, pageSlug, serveStatic} from '../skills/pr-artifacts/recipes/capture.mjs';
 import {detect, locatePlaywright} from '../skills/pr-artifacts/recipes/detect-env.mjs';
@@ -210,4 +211,38 @@ test('capture はページ全体を撮るとき base と head の高さをそろ
   const sizes = [desktop.base, desktop.head].map(file => imageSize(readFileSync(join(out, file))).height);
   assert.deepEqual(sizes, [900, 900]);
   assert.equal(desktop.height, 900);
+});
+
+test('Visual Diff の区切り線をドラッグするとスライダーも動く（Playwright があるときだけ）', {skip: !locatePlaywright(process.cwd()) && 'Playwright がない'}, async () => {
+  const base = project({'index.html': '<body style="margin:0;background:#fff">before</body>'});
+  const head = project({'index.html': '<body style="margin:0;background:#000">after</body>'});
+  const out = tempDir();
+  const config = normalizeConfig({base: {dir: base}, head: {dir: head}, viewports: {desktop: {width: 800, height: 400}}, pages: [{name: 'top'}]});
+  const manifest = await capture(config, out);
+  const report = buildReport({pull: PULL, page: manifest.pages[0], dir: out, checks: manifest.checks, touchedFiles: [], steps: [], limitations: []});
+  const file = join(out, 'report.html');
+  writeFileSync(file, renderHtml(report));
+
+  const found = locatePlaywright(process.cwd());
+  const module = await import(pathToFileURL(found.path).href);
+  const browser = await (module.chromium ?? module.default.chromium).launch();
+  try {
+    const page = await browser.newPage({viewport: {width: 1200, height: 900}});
+    await page.goto(pathToFileURL(file).href);
+    const wrap = page.locator('.vd-vp-desktop .vd-curtain-wrap');
+    const canvas = await wrap.locator('.vd-canvas').boundingBox();
+    const knob = await wrap.locator('.vd-curtain-knob').boundingBox();
+    await page.mouse.move(knob.x + knob.width / 2, knob.y + knob.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(canvas.x + canvas.width * 0.25, knob.y + knob.height / 2, {steps: 5});
+    await page.mouse.up();
+    assert.equal(await wrap.locator('.vd-range').inputValue(), '25');
+    assert.equal(await wrap.evaluate(el => el.style.getPropertyValue('--split')), '25%');
+    assert.equal(await wrap.locator('.vd-split-head').textContent(), '75%');
+    // 離したあとは、マウスを動かしても変わらない
+    await page.mouse.move(canvas.x + canvas.width * 0.8, knob.y);
+    assert.equal(await wrap.locator('.vd-range').inputValue(), '25');
+  } finally {
+    await browser.close();
+  }
 });

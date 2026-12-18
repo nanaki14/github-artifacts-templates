@@ -10,6 +10,8 @@ GitHub 公式のサンプル [github/pr-artifacts-getting-started](https://githu
 
 > PR artifacts は 2026年12月時点で public preview です。仕様が変わることがあります。
 
+**サンプル:** [#2](../../pull/2) の **Artifacts** タブに、このリポジトリで作った5種類の artifact（Assessment、Visual Diff、Code Tour、Verification、PR Collisions）を載せています。題材は [demo/](demo/) の架空の会議室ページです。見るには、自分のアカウントで Feature preview の「Pull Request Artifacts」を有効にしてください。
+
 ## 中身
 
 ```
@@ -24,7 +26,7 @@ skills/pr-artifacts/            エージェント向けのスキル（この中
     visual-diff.mjs             Visual Diff（HTML）を作る
     publish.mjs                 任意の Markdown / HTML を公開する
     lib/github.mjs              PR の判定と公開の共通処理
-    visual-diff-report/         Visual Diff の描画（GitHub のサンプルのまま）
+    visual-diff-report/         Visual Diff の描画（GitHub のサンプルに、ハンドルのドラッグを足したもの）
 templates/github-actions/       GitHub Actions で公開するワークフローの雛形
 scripts/install-skill.sh        スキルを入れるスクリプト
 test/                           テスト
@@ -38,19 +40,56 @@ test/                           テスト
 - Markdown に画像を添付して公開するなら `gh extension install github/gh-pr-artifact`
 - 公開する人のアカウントで PR artifacts を有効にしておく: プロフィール画像 → **Feature preview** → **Pull Request Artifacts** → **Enable**
 
-## スキルとして使う
+## スキルとして使う（Claude Code / Codex）
+
+### 1. 準備する
 
 ```sh
-git clone https://github.com/<このリポジトリ>.git
-cd github-artifacts-templates
-scripts/install-skill.sh                      # ~/.claude/skills/pr-artifacts にリンクを張る
-scripts/install-skill.sh --target agents      # ~/.agents/skills に入れる（Codex など）
-scripts/install-skill.sh --target project ../my-app   # 特定のプロジェクトだけで使う
+node --version          # v22 以上
+gh auth status          # ログインしていなければ gh auth login
+gh extension install github/gh-pr-artifact   # 画像付きの Markdown を公開するときだけ必要
 ```
 
-リンクなので、このリポジトリで `git pull` すればスキルも新しくなります。外すときは `--uninstall` を付けます。
+公開する人のアカウントで、プロフィール画像 → **Feature preview** → **Pull Request Artifacts** → **Enable** を選んでおきます。
 
-入れたあとは、対象のプロジェクトで PR のブランチを開いた状態で、エージェントに頼みます。
+### 2. スキルを入れる
+
+このリポジトリを好きな場所に clone し、インストールスクリプトを実行します。
+
+```sh
+gh repo clone <このリポジトリ>   # 例: gh repo clone your-org/github-artifacts-templates
+cd github-artifacts-templates
+scripts/install-skill.sh --target all
+```
+
+`--target` で入れ先を選べます。複数回指定することもできます。
+
+| 指定 | 入れ先 | 使うエージェント |
+| --- | --- | --- |
+| `claude`（既定） | `~/.claude/skills/pr-artifacts` | Claude Code |
+| `codex` | `$CODEX_HOME/skills/pr-artifacts`（既定は `~/.codex/skills`） | Codex |
+| `all` | 上の2つ | Claude Code と Codex |
+| `agents` | `~/.agents/skills/pr-artifacts` | `~/.agents/skills` を読むエージェント（Codex も読むので、`codex` と両方に入れると二重に出る） |
+| `project <ディレクトリ>` | `<ディレクトリ>/.claude/skills/pr-artifacts` | そのプロジェクトの Claude Code だけ |
+
+既定ではシンボリックリンクを張ります。このリポジトリで `git pull` すれば、スキルも新しくなります。そのほかのオプションは次のとおりです。
+
+- `--with-playwright`: Visual Diff の自動撮影に使う Playwright と Chromium を、スキルの `.runtime` に入れます。対象プロジェクトの依存は増えません。
+- `--copy`: リンクではなくコピーで入れます。`git pull` では更新されなくなります。
+- `--check`: Claude Code、Codex、`~/.agents/skills` のどこに入っているかを表示します。
+- `--uninstall`: 入れたリンクを外します。`--target` と組み合わせます。
+
+### 3. 入ったことを確かめる
+
+```sh
+scripts/install-skill.sh --check
+```
+
+Claude Code と Codex は、起動したときにスキルを読み込みます。入れたあとは、セッションを起動し直してください。スキルの一覧（Claude Code は `/skills`、Codex は `/skills` か `$`）に `pr-artifacts` が出れば入っています。
+
+### 4. 使う
+
+対象のプロジェクトで PR のブランチを開いた状態で、エージェントに頼みます。
 
 - 「この PR に Assessment を付けて」
 - 「Visual Diff を作って。撮り方も提案して」
@@ -129,6 +168,19 @@ npm install --prefix skills/pr-artifacts/.runtime --no-save --package-lock=false
 
 ほかに、依存の変更、DB マイグレーションの確認、API の互換性、パフォーマンスの比較、アクセシビリティの確認、テストとカバレッジ、手動の確認リスト、文言の変更、権限とセキュリティ、設計図を案として挙げています。中身は [artifact のカタログ](skills/pr-artifacts/references/artifact-catalog.md) を見てください。
 
+### Visual Diff の見方
+
+| 操作 | できること |
+| --- | --- |
+| **Curtain** / **Split** / **Onion-skin** | 比べ方を切り替える。Curtain は左右に重ねて境目を動かす、Split は並べる、Onion-skin は半透明で重ねる |
+| **Desktop** / **Mobile** | 画面の幅を切り替える |
+| 区切り線の **‹›** をドラッグ | Curtain の境目を左右に動かす。区切り線そのもの（左右 12px の範囲）もつかめ、タッチ操作でも動く |
+| 下のスライダー | 境目を動かす。キーボードの矢印キーでも動く |
+| **Base** / **50/50** / **Head** | 変更前だけ・半分ずつ・変更後だけを表示する |
+| **Pins** と番号のピン | **Pins** で変わった箇所の印を出す・消す。番号のピンを押すと、その箇所が強調され、下の一覧の説明までスクロールする |
+
+ハンドルのドラッグは GitHub のサンプルにはなく、このリポジトリで足した機能です。ドラッグとスライダーとボタンは連動していて、どれで動かしても Base / Head の % が更新されます。
+
 ## GitHub Actions
 
 [templates/github-actions/pr-artifacts.yml](templates/github-actions/pr-artifacts.yml) を対象プロジェクトの `.github/workflows/` にコピーし、★の箇所を書き換えます。
@@ -147,8 +199,8 @@ Playwright が見つかれば、静的ページを実際に撮るテストも動
 
 ## 確かめたこと・まだ確かめていないこと
 
-- 確かめたこと: GitHub のサンプルの PR（github/pr-artifacts-getting-started#1）を対象に、Assessment と Visual Diff をローカルに生成し、HTML の表示を確かめた。テストはすべて通る。
-- まだ確かめていないこと: `--publish` による実際の公開、`--attach` による添付、GitHub Actions のワークフローの実行（YAML の構文だけ確かめた）。
+- 確かめたこと: [#2](../../pull/2) に5種類の artifact を実際に公開した（REST の PUT による Markdown と HTML の公開、`gh pr-artifact` の `--attach` による画像の添付）。Claude Code と Codex にスキルを入れて使えることも確かめた。テストはすべて通る。
+- まだ確かめていないこと: GitHub Actions のワークフローの実行（YAML の構文だけ確かめた）。
 
 ## 出典とライセンス
 
