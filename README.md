@@ -10,6 +10,8 @@ GitHub 公式のサンプル [github/pr-artifacts-getting-started](https://githu
 
 > PR artifacts は 2026年12月時点で public preview です。仕様が変わることがあります。
 
+**サンプル:** [#2](../../pull/2) の **Artifacts** タブに、このリポジトリで作った5種類の artifact（Assessment、Visual Diff、Code Tour、Verification、PR Collisions）を載せています。題材は [demo/](demo/) の架空の会議室ページです。見るには、自分のアカウントで Feature preview の「Pull Request Artifacts」を有効にしてください。
+
 ## 中身
 
 ```
