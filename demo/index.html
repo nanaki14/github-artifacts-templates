@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>会議室の空き状況</title>
+    <style>
+      :root {
+        --bg: #f6f5f1;
+        --surface: #ffffff;
+        --ink: #23262b;
+        --muted: #6a6f78;
+        --line: #dedbd2;
+        --accent: #2f6f5e;
+        --free: #2f7d4f;
+        --busy: #a3452f;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+      }
+      header {
+        padding: 20px 32px;
+        background: var(--accent);
+        color: #fff;
+      }
+      header h1 { margin: 0; font-size: 20px; letter-spacing: 0.04em; }
+      header p { margin: 4px 0 0; font-size: 13px; opacity: 0.85; }
+      main { padding: 24px 32px; }
+      .summary { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
+      table {
+        width: 100%;
+        min-width: 720px;
+        border-collapse: collapse;
+        background: var(--surface);
+        border: 1px solid var(--line);
+      }
+      th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--line); font-size: 14px; }
+      th { background: #efede6; font-weight: 600; color: var(--muted); font-size: 12px; letter-spacing: 0.05em; }
+      .status { font-weight: 600; }
+      .status.free { color: var(--free); }
+      .status.busy { color: var(--busy); }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>会議室の空き状況</h1>
+      <p>本社ビル 3〜5階・今日 14:00 時点（サンプルのデータです）</p>
+    </header>
+    <main>
+      <p class="summary" id="summary"></p>
+      <table>
+        <thead>
+          <tr><th>部屋</th><th>階</th><th>定員</th><th>設備</th><th>状況</th></tr>
+        </thead>
+        <tbody id="rooms"></tbody>
+      </table>
+    </main>
+    <script>
+      const rooms = [
+        {id: 'R301', name: 'あさぎ', floor: 3, capacity: 4, equipment: ['モニター'], free: true},
+        {id: 'R302', name: 'もえぎ', floor: 3, capacity: 6, equipment: ['モニター', 'ホワイトボード'], free: false},
+        {id: 'R303', name: 'るり', floor: 3, capacity: 12, equipment: ['プロジェクター', 'マイク'], free: true},
+        {id: 'R401', name: 'こはく', floor: 4, capacity: 2, equipment: [], free: true},
+        {id: 'R402', name: 'すおう', floor: 4, capacity: 8, equipment: ['モニター', 'ビデオ会議'], free: false},
+        {id: 'R403', name: 'ときわ', floor: 4, capacity: 10, equipment: ['ビデオ会議', 'ホワイトボード'], free: true},
+        {id: 'R501', name: 'しののめ', floor: 5, capacity: 20, equipment: ['プロジェクター', 'マイク', 'ビデオ会議'], free: false},
+        {id: 'R502', name: 'やまぶき', floor: 5, capacity: 6, equipment: ['ホワイトボード'], free: true},
+      ];
+
+      function render() {
+        const body = document.getElementById('rooms');
+        body.innerHTML = rooms.map(room => `
+          <tr>
+            <td>${room.name}<br><small>${room.id}</small></td>
+            <td>${room.floor}階</td>
+            <td>${room.capacity}人</td>
+            <td>${room.equipment.join('・') || 'なし'}</td>
+            <td class="status ${room.free ? 'free' : 'busy'}">${room.free ? '空き' : '使用中'}</td>
+          </tr>`).join('');
+        const free = rooms.filter(room => room.free).length;
+        document.getElementById('summary').textContent = `${rooms.length} 部屋のうち ${free} 部屋が空いています`;
+      }
+
+      render();
+    </script>
+  </body>
+</html>

@@ -49,8 +49,7 @@ const body = `# PR Assessment
 **ブランチの状態:** ${merge}${pull.draft ? '（ドラフト）' : ''}
 
 - base \`${shortSha(pull.base.sha)}\` → head \`${shortSha(pull.head.sha)}\`
-- 変更 ${pull.changed_files} ファイル、+${pull.additions} / -${pull.deletions} 行
-${checksLine()}
+${[`- 変更 ${pull.changed_files} ファイル、+${pull.additions} / -${pull.deletions} 行`, checksLine()].filter(Boolean).join('\n')}
 ${hotspots()}
 ${notes}
 `;

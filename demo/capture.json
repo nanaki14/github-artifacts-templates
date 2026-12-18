@@ -1,0 +1,27 @@
+{
+  "base": { "dir": "." },
+  "head": { "dir": "." },
+  "viewports": {
+    "desktop": { "width": 1280, "height": 800 },
+    "mobile": { "width": 390, "height": 844 }
+  },
+  "colorScheme": "light",
+  "locale": "ja-JP",
+  "timezoneId": "Asia/Tokyo",
+  "fullPage": true,
+  "maxHeight": 2000,
+  "pages": [
+    {
+      "name": "rooms",
+      "title": "会議室の一覧",
+      "path": "/",
+      "waitFor": "main",
+      "callouts": [
+        { "id": "search", "selector": "#search", "title": "部屋名の検索", "description": "部屋の名前か ID で絞り込む", "severity": "added", "file": "demo/index.html" },
+        { "id": "capacity", "selector": "#capacity", "title": "定員の絞り込み", "description": "指定した人数以上が入れる部屋だけにする", "severity": "added", "file": "demo/index.html" },
+        { "id": "free-only", "selector": "#free-only", "title": "空いている部屋だけ", "description": "使用中の部屋を隠す", "severity": "added", "file": "demo/index.html" },
+        { "id": "cards", "selector": ".room", "title": "カード表示", "description": "表をカードに変え、狭い画面では1列に並べる", "severity": "changed", "file": "demo/index.html" }
+      ]
+    }
+  ]
+}
