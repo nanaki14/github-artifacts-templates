@@ -125,6 +125,12 @@
             <option value="12">12人以上</option>
           </select>
         </label>
+        <label>並び順
+          <select id="sort">
+            <option value="floor">階の低い順</option>
+            <option value="capacity">定員の多い順</option>
+          </select>
+        </label>
         <label class="check"><input type="checkbox" id="free-only"> 空いている部屋だけ</label>
         <button type="button" id="reset">条件をリセット</button>
       </form>
@@ -142,11 +148,18 @@
         {id: 'R403', name: 'ときわ', floor: 4, capacity: 10, equipment: ['ビデオ会議', 'ホワイトボード'], free: true},
         {id: 'R501', name: 'しののめ', floor: 5, capacity: 20, equipment: ['プロジェクター', 'マイク', 'ビデオ会議'], free: false},
         {id: 'R502', name: 'やまぶき', floor: 5, capacity: 6, equipment: ['ホワイトボード'], free: true},
+        {id: 'R304', name: 'ひわ', floor: 3, capacity: 3, equipment: ['モニター'], free: true},
       ];
 
       const search = document.getElementById('search');
       const capacity = document.getElementById('capacity');
       const freeOnly = document.getElementById('free-only');
+      const sort = document.getElementById('sort');
+
+      function compare(a, b) {
+        if (sort.value === 'capacity') return b.capacity - a.capacity || a.id.localeCompare(b.id);
+        return a.floor - b.floor || a.id.localeCompare(b.id);
+      }
 
       function matches(room) {
         const query = search.value.trim().toLowerCase();
@@ -157,7 +170,7 @@
       }
 
       function render() {
-        const visible = rooms.filter(matches);
+        const visible = rooms.filter(matches).sort(compare);
         document.getElementById('rooms').innerHTML = visible.map(room => `
           <li class="room" data-room-id="${room.id}">
             <h2>${room.name}<small>${room.id}・${room.floor}階</small></h2>
@@ -174,6 +187,7 @@
       search.addEventListener('input', render);
       capacity.addEventListener('change', render);
       freeOnly.addEventListener('change', render);
+      sort.addEventListener('change', render);
       document.getElementById('reset').addEventListener('click', () => {
         search.value = '';
         capacity.value = '0';
