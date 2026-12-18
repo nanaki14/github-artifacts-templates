@@ -40,19 +40,56 @@ test/                           テスト
 - Markdown に画像を添付して公開するなら `gh extension install github/gh-pr-artifact`
 - 公開する人のアカウントで PR artifacts を有効にしておく: プロフィール画像 → **Feature preview** → **Pull Request Artifacts** → **Enable**
 
-## スキルとして使う
+## スキルとして使う（Claude Code / Codex）
+
+### 1. 準備する
 
 ```sh
-git clone https://github.com/<このリポジトリ>.git
-cd github-artifacts-templates
-scripts/install-skill.sh                      # ~/.claude/skills/pr-artifacts にリンクを張る
-scripts/install-skill.sh --target agents      # ~/.agents/skills に入れる（Codex など）
-scripts/install-skill.sh --target project ../my-app   # 特定のプロジェクトだけで使う
+node --version          # v22 以上
+gh auth status          # ログインしていなければ gh auth login
+gh extension install github/gh-pr-artifact   # 画像付きの Markdown を公開するときだけ必要
 ```
 
-リンクなので、このリポジトリで `git pull` すればスキルも新しくなります。外すときは `--uninstall` を付けます。
+公開する人のアカウントで、プロフィール画像 → **Feature preview** → **Pull Request Artifacts** → **Enable** を選んでおきます。
 
-入れたあとは、対象のプロジェクトで PR のブランチを開いた状態で、エージェントに頼みます。
+### 2. スキルを入れる
+
+このリポジトリを好きな場所に clone し、インストールスクリプトを実行します。
+
+```sh
+gh repo clone <このリポジトリ>   # 例: gh repo clone your-org/github-artifacts-templates
+cd github-artifacts-templates
+scripts/install-skill.sh --target all
+```
+
+`--target` で入れ先を選べます。複数回指定することもできます。
+
+| 指定 | 入れ先 | 使うエージェント |
+| --- | --- | --- |
+| `claude`（既定） | `~/.claude/skills/pr-artifacts` | Claude Code |
+| `codex` | `$CODEX_HOME/skills/pr-artifacts`（既定は `~/.codex/skills`） | Codex |
+| `all` | 上の2つ | Claude Code と Codex |
+| `agents` | `~/.agents/skills/pr-artifacts` | `~/.agents/skills` を読むエージェント（Codex も読むので、`codex` と両方に入れると二重に出る） |
+| `project <ディレクトリ>` | `<ディレクトリ>/.claude/skills/pr-artifacts` | そのプロジェクトの Claude Code だけ |
+
+既定ではシンボリックリンクを張ります。このリポジトリで `git pull` すれば、スキルも新しくなります。そのほかのオプションは次のとおりです。
+
+- `--with-playwright`: Visual Diff の自動撮影に使う Playwright と Chromium を、スキルの `.runtime` に入れます。対象プロジェクトの依存は増えません。
+- `--copy`: リンクではなくコピーで入れます。`git pull` では更新されなくなります。
+- `--check`: Claude Code、Codex、`~/.agents/skills` のどこに入っているかを表示します。
+- `--uninstall`: 入れたリンクを外します。`--target` と組み合わせます。
+
+### 3. 入ったことを確かめる
+
+```sh
+scripts/install-skill.sh --check
+```
+
+Claude Code と Codex は、起動したときにスキルを読み込みます。入れたあとは、セッションを起動し直してください。スキルの一覧（Claude Code は `/skills`、Codex は `/skills` か `$`）に `pr-artifacts` が出れば入っています。
+
+### 4. 使う
+
+対象のプロジェクトで PR のブランチを開いた状態で、エージェントに頼みます。
 
 - 「この PR に Assessment を付けて」
 - 「Visual Diff を作って。撮り方も提案して」
