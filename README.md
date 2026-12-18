@@ -18,7 +18,7 @@ GitHub 公式のサンプル [github/pr-artifacts-getting-started](https://githu
 skills/pr-artifacts/            エージェント向けのスキル（この中だけで完結する）
   SKILL.md                      手順
   references/                   撮り方の選び方、artifact のカタログ、公開の仕組み
-  templates/                    撮影の設定と Assessment のメモの雛形
+  templates/                    撮影の設定、Assessment のメモ、検証レポートの雛形
   recipes/
     assessment.mjs              Assessment（Markdown）を作る
     detect-env.mjs              撮り方の候補を出す

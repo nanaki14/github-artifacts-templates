@@ -33,9 +33,12 @@ gh api repos/OWNER/REPO/pulls/N/artifacts --jq length   # artifacts が使える
 
 - **Assessment**: どの PR にも合う。迷ったらこれだけ作る。
 - **Visual Diff**: 画面（HTML / CSS / コンポーネント / スタイル）が変わる PR。
-- **その他**（Code Tour、検証レポート、依存の変更など）: カタログの「向いている PR」に当てはまるときに提案する。
+- **検証レポート**: 手で動かしたり計測したりして確かめた結果があり、差分や画面の比較だけでは確かめ方が伝わらない PR（バグ修正、環境によって見え方が変わる修正など）。
+- **Code Tour**: 複数のファイルにまたがる変更や、初めて見る人が多い領域の変更。
+- **その他**（手動の確認リスト、依存の変更、設計図など、カタログの「案」も含む）: カタログの「向いている PR」に当てはまるとき。
 
-ユーザーが種類を指定していなければ、候補と理由を短く示して選んでもらう。
+Assessment と Visual Diff だけでは伝わらないことがあれば、ほかの種類も必要に応じて作る。差分を言い換えるだけになるもの（1行の変更の Code Tour など）は作らない。
+ユーザーが種類を指定していなければ、作るものと理由を短く示してから進める。
 
 ### 3. Assessment を作る
 
@@ -77,16 +80,20 @@ Playwright がないときは、プロジェクトに入れるか、スキルの
 
 ### 5. エージェントが書く artifact
 
-Code Tour や検証レポートのように決まったレシピがないものは、`references/artifact-catalog.md` の構成に沿って自分で書き、`publish.mjs` で公開する。
+Code Tour や検証レポートのように決まったレシピがないものは、`references/artifact-catalog.md` の構成に沿って自分で書き、`publish.mjs` で公開する。カタログの「案」にあるものも、「中身と作り方の案」の列に沿って Markdown か HTML で書けばよい。検証レポートの雛形は `$SKILL_DIR/templates/verification.example.md`。
 
 - HTML は1ファイルで完結させる。画像は data URI で埋め込み、外部の CSS や JS を読み込まない。
 - `<script>` は使わない。切り替えは `<input type="radio">` と CSS の `:checked`、細かい操作はインライン属性（`oninput` など）で書く。GitHub のサンプルもこの書き方をしている。
-- Markdown に画像を付けるときは `--attach`（`gh pr-artifact` 拡張が必要）。
+- Markdown に画像を付けるときは `--attach`（`gh pr-artifact` 拡張が必要）。本文では `--attach` に渡すのと同じ相対パスで `![修正後](./shots/a.png)` のように参照する。公開時にアップロード先の URL へ書き換わる。
+- 相対パスをそろえるため、画像を添付するときは出力先のディレクトリで `publish.mjs` を実行し、`--repo` と `--pr` で PR を指定する。
 
 ```sh
 node "$SKILL_DIR/recipes/publish.mjs" "$OUT/code-tour.html" --name "Code Tour"
-node "$SKILL_DIR/recipes/publish.mjs" "$OUT/verification.md" --name "Verification" --attach "$OUT/shots/a.png"
+cd "$OUT" && node "$SKILL_DIR/recipes/publish.mjs" verification.md --name "Verification" \
+  --repo OWNER/REPO --pr N --attach ./shots/before.png --attach ./shots/after.png
 ```
+
+公開したら `gh pr-artifact view <PR> <artifact の番号>` で、画像の参照が `https://github.com/user-attachments/...` に置き換わったことを確かめる。
 
 ### 6. 確かめてから公開する
 
